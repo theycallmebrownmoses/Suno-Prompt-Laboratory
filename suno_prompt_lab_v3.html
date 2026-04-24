@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUNO PROMPT LABORATORY v3</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#09090b; color:#e4e4e7; font-family:'JetBrains Mono','Fira Code','Courier New',monospace; }
+select, input, button { outline:none; font-family:inherit; }
+button:hover { opacity:0.85; }
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:#09090b; }
+::-webkit-scrollbar-thumb { background:#27272a; }
+input[type="text"] { background:#18181b; color:#e4e4e7; border:1px solid #3f3f46; padding:8px 10px; font-size:12px; }
+input[type="text"]:focus { border-color:#f59e0b; }
+input[type="range"] { width:100%; accent-color:#f59e0b; }
+input[type="checkbox"] { accent-color:#f59e0b; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useMemo, useCallback, useEffect, useRef } = React;
+
+// ==================== AXIS DATA ====================
+const CATEGORIES = [
+  {
+    key: 'production', label: 'Production', color: '#f59e0b',
+    axes: [
+      { key: 'fidelity', label: 'Fidelity', bands: [
+        'deliberately degraded','broken cassette','lo-fi cassette',
+        'lo-fi bedroom','warm analog','clean analog',
+        'pro studio','high fidelity','audiophile',
+        'ultra-clean digital','surgical hyper-clean'
+      ]},
+      { key: 'era', label: 'Era', bands: [
+        '1965-68 mono','1969-72 early multi','1973-76 tube warmth',
+        '1977-80 punk/synth','1981-84 DX7/gated','1985-88 digital/CD',
+        '1989-92 early DAW','1993-97 mid-90s','1998-2003 loudness war',
+        '2004-12 hyper-comp','2013+ ultra-modern'
+      ]},
+      { key: 'reverb', label: 'Reverb', bands: [
+        'bone dry','dry isolation','dry room',
+        'small room','plate reverb','studio room',
+        'hall reverb','gated cavernous','cathedral',
+        'drenched reverb','swimming reflections'
+      ]},
+      { key: 'saturation', label: 'Saturation', bands: [
+        'pristine digital','clean digital','subtle warmth',
+        'mild tape','warm saturation','tube warmth',
+        'heavy saturation','cooked tape','degraded tape',
+        'tape destruction','full tape chaos'
+      ]},
+      { key: 'compression', label: 'Compression', bands: [
+        'wide dynamics','classical dynamics','moderate contrast',
+        'pop mastering','glued mix-bus','pumping comp',
+        'heavy compression','loud mastering','brickwalled',
+        'max loudness war','flat waveform'
+      ]},
+      { key: 'density', label: 'Mix density', bands: [
+        'solo instrument','extremely sparse','stark arrangement',
+        'minimal instrumentation','restrained','balanced mix',
+        'full arrangement','dense layered','wall of sound',
+        'maximalist density','sonic overload'
+      ]}
+    ]
+  },
+  {
+    key: 'rhythm', label: 'Rhythm', color: '#22c55e',
+    axes: [
+      { key: 'tempo', label: 'Tempo', bands: [
+        '40 BPM dirge','60 BPM ballad','80 BPM slow',
+        '100 BPM mid-tempo','115 BPM pop','130 BPM dance',
+        '145 BPM uptempo','160 BPM driving','175 BPM punk',
+        '190 BPM blast','220+ BPM speedcore'
+      ]},
+      { key: 'complexity', label: 'Metric complexity', bands: [
+        'simple 4/4','straight pop meter','gentle syncopation',
+        'mild syncopation','funk swing','polyrhythmic hints',
+        '7/8 aksak','9/8 shifting','complex odd meters',
+        'polyrhythmic layers','constant meter changes'
+      ]},
+      { key: 'mechanical', label: 'Mech ↔ Human', bands: [
+        'human jazz feel','natural swing','loose live drumming',
+        'tight live','quantised human','drum machine feel',
+        'rigid sequencing','stiff programmed','mechanical precision',
+        'robotic inhuman','grid-locked machine'
+      ]},
+      { key: 'density', label: 'Percussion density', bands: [
+        'single drum','sparse percussion','kick-snare only',
+        'basic kit','standard groove','fills and accents',
+        'full drum wall','tribal layers','polyrhythm stack',
+        'drum army','total percussion chaos'
+      ]},
+      { key: 'kickdom', label: 'Kick dominance', bands: [
+        'no kick','backgrounded kick','soft kick',
+        'mixed kick','present kick','prominent kick',
+        'pounding kick','four-on-floor','kick dominant',
+        'kick drum wall','overwhelming kick'
+      ]},
+      { key: 'swing', label: 'Swing', bands: [
+        'straight robotic','dead straight','slight human feel',
+        'subtle swing','mild shuffle','jazz swing',
+        'heavy swing','deep shuffle','hip-hop swing',
+        'half-time shuffle','broken swing'
+      ]}
+    ]
+  },
+  {
+    key: 'vocal', label: 'Vocal', color: '#06b6d4',
+    axes: [
+      { key: 'presence', label: 'Presence', bands: [
+        'instrumental only','wordless vox','buried vox',
+        'distant vocal','mid-depth vocal','level vocal',
+        'forward vocal','prominent lead','voice-as-lead',
+        'overwhelming vocal','voice dominates'
+      ]},
+      { key: 'intensity', label: 'Delivery', bands: [
+        'near-silent','intimate whisper','soft-spoken',
+        'measured singing','controlled vocal','full-voiced',
+        'emphatic delivery','declamatory shout','screamed vocal',
+        'guttural scream','vocal destruction'
+      ]},
+      { key: 'processing', label: 'Processing', bands: [
+        'bone-dry vocal','minimal processing','light reverb',
+        'warm tape vox','moderate effects','chorus/flanged vox',
+        'heavy reverb drench','megaphone distortion','vocoder processed',
+        'heavily vocoded','voice as texture'
+      ]},
+      { key: 'register', label: 'Register', bands: [
+        'death-growl bass','deep bass voice','rich baritone',
+        'warm baritone','tenor range','alto midrange',
+        'mezzo range','soprano clear','male falsetto',
+        'straining falsetto','piercing extreme'
+      ]},
+      { key: 'sincerity', label: 'Sincerity ↔ Irony', bands: [
+        'unguarded sincerity','direct emotion','devotional warmth',
+        'restrained sincerity','earnest narrator','observational distance',
+        'deadpan ambiguity','wry knowing tone','satirical vocal',
+        'theatrical irony','pure parody voice'
+      ]},
+      { key: 'multivoice', label: 'Multi-voice', bands: [
+        'solo monophony','single lead','lead + occasional harm',
+        'lead + sparse backing','lead + chorus hooks','stacked harmonies',
+        'trading lines','call and response','choir unison',
+        'massive stacked choir','babel of voices'
+      ]}
+    ]
+  },
+  {
+    key: 'atmosphere', label: 'Atmosphere', color: '#a855f7',
+    axes: [
+      { key: 'palette', label: 'Acoustic ↔ Synthetic', bands: [
+        'pure acoustic','acoustic ensemble','mostly acoustic',
+        'acoustic + some electronic','hybrid balanced','analog synth blend',
+        'synthetic-leaning','mostly synthetic','digital electronic',
+        'fully synthetic','pure digital synthesis'
+      ]},
+      { key: 'brightness', label: 'Dark ↔ Bright', bands: [
+        'subterranean murk','dark bass-heavy','warm dark',
+        'natural dark','balanced mids','natural bright',
+        'bright midrange','treble-forward','glassy digital',
+        'piercing bright','harsh high-end'
+      ]},
+      { key: 'density', label: 'Texture density', bands: [
+        'silence-dominant','extremely sparse','minimal texture',
+        'sparse layering','open arrangement','moderate density',
+        'full texture','dense layers','wall of sound',
+        'overwhelming texture','impenetrable density'
+      ]},
+      { key: 'dissonance', label: 'Consonant ↔ Atonal', bands: [
+        'fully consonant','mostly consonant','occasional tension',
+        'mild dissonance','blues dissonance','moderate tension',
+        'dissonant clusters','atonal moments','mostly atonal',
+        'harsh dissonance','pure atonality'
+      ]},
+      { key: 'samples', label: 'Sample presence', bands: [
+        'no samples','minimal sampling','occasional samples',
+        'sample accents','sampled textures','sample-integrated',
+        'sample-heavy','collage composition','sample-dominant',
+        'pure collage','total sample construction'
+      ]},
+      { key: 'signature', label: 'Signature instrument', bands: [
+        'no lead instrument','muted lead','subtle lead',
+        'backgrounded lead','occasional lead','present lead',
+        'foreground lead','prominent lead','lead-led',
+        'dominated by lead','lead as everything'
+      ]}
+    ]
+  },
+  {
+    key: 'emotion', label: 'Emotion', color: '#ec4899',
+    axes: [
+      { key: 'valence', label: 'Despair ↔ Euphoric', bands: [
+        'pure despair','profound sadness','melancholic',
+        'bittersweet','wistful','neutral',
+        'gently positive','hopeful','joyful',
+        'euphoric','ecstatic'
+      ]},
+      { key: 'intensity', label: 'Emotional intensity', bands: [
+        'serene stillness','contemplative calm','gentle',
+        'mild emotional','moderate feeling','clear emotion',
+        'strong emotion','urgent intensity','overwhelming',
+        'cathartic','total emotional rupture'
+      ]},
+      { key: 'nostalgia', label: 'Future ↔ Nostalgic', bands: [
+        'future-facing','forward-looking','present-focused',
+        'slightly retro','period-conscious','neutral timeframe',
+        'nostalgia-tinged','clearly nostalgic','deeply nostalgic',
+        'lost-world yearning','total retrograde longing'
+      ]},
+      { key: 'community', label: 'Isolated ↔ Communal', bands: [
+        'pure isolation','solitary confession','one voice alone',
+        'individual perspective','personal address','intimate shared',
+        'duet pair','small-group communion','collective experience',
+        'ritualistic communal','massed crowd unity'
+      ]},
+      { key: 'menace', label: 'Gentle ↔ Threatening', bands: [
+        'pure serenity','warm gentle','peaceful',
+        'mild tension','uneasy','ambiguous unease',
+        'threatening undertone','clearly menacing','dread-filled',
+        'horror-adjacent','pure terror'
+      ]},
+      { key: 'sincerity', label: 'Earnest ↔ Ironic content', bands: [
+        'unguarded sincerity','direct emotion','warm sincerity',
+        'earnest content','heartfelt narrative','neutral tone',
+        'slightly wry','ironic framing','satirical content',
+        'parody content','total ironic detachment'
+      ]}
+    ]
+  },
+  {
+    key: 'structure', label: 'Structure', color: '#ef4444',
+    axes: [
+      { key: 'repetition', label: 'Variation ↔ Loop', bands: [
+        'constant variation','through-composed','evolving composition',
+        'mild repetition','verse-chorus form','standard pop form',
+        'hook-based repetition','repetitive loops','hypnotic repetition',
+        'minimalist repetition','single loop indefinite'
+      ]},
+      { key: 'contrast', label: 'Section contrast', bands: [
+        'no sections','blurred transitions','smooth sections',
+        'gentle contrast','moderate sections','clear verses/chorus',
+        'sharp sections','jarring transitions','abrupt shifts',
+        'genre shifts mid-song','extreme section breaks'
+      ]},
+      { key: 'build', label: 'Build dynamics', bands: [
+        'static no change','very gradual','slow build',
+        'gentle escalation','moderate dynamics','standard arc',
+        'strong build','climactic arc','constant escalation',
+        'relentless build','explosive peak'
+      ]},
+      { key: 'duration', label: 'Duration feel', bands: [
+        '60-second blast','90-second punk','pop 3-minute',
+        'standard 4-minute','5-6 minute','extended 7-8 min',
+        '10-minute epic','long-form 15+','side-long 20 min',
+        'sprawling 30+ min','indefinite duration'
+      ]},
+      { key: 'arc', label: 'Density arc', bands: [
+        'flat even density','gradual density curve','slight arc',
+        'mild dynamic arc','standard build-release','clear thin-to-dense',
+        'dramatic arc','sparse-to-overwhelming','skeletal-to-wall',
+        'extreme density arc','silence-to-chaos'
+      ]},
+      { key: 'resolution', label: 'Resolution', bands: [
+        'unresolved drift','ambiguous ending','fade out',
+        'gentle settle','soft landing','clean ending',
+        'deliberate cadence','hard cadential','definitive close',
+        'explosive finale','brutal cut-off'
+      ]}
+    ]
+  }
+];
+
+// ==================== STYLE PRESETS ====================
+// Each style has coreTags (parsed from original Core string) and optional full axis mapping.
+// All 38 styles fully mapped across all 42 axes (6 axes × 7 categories incl. Core).
+
+function defaultAxisState() {
+  const vals = {}; const en = {};
+  CATEGORIES.forEach(cat => {
+    vals[cat.key] = {}; en[cat.key] = {};
+    cat.axes.forEach(ax => { vals[cat.key][ax.key] = 5; en[cat.key][ax.key] = false; });
+  });
+  return { axisValues: vals, axisEnabled: en };
+}
+
+function defaultLockedState() {
+  const locked = {};
+  CATEGORIES.forEach(cat => {
+    locked[cat.key] = {};
+    cat.axes.forEach(ax => { locked[cat.key][ax.key] = false; });
+  });
+  return locked;
+}
+
+function makePreset(axisMap) {
+  // axisMap = { production: { fidelity: [3,true], era: [4,true], ... }, ... }
+  const vals = {}; const en = {};
+  CATEGORIES.forEach(cat => {
+    vals[cat.key] = {}; en[cat.key] = {};
+    cat.axes.forEach(ax => {
+      const m = axisMap[cat.key] && axisMap[cat.key][ax.key];
+      vals[cat.key][ax.key] = m ? m[0] : 5;
+      en[cat.key][ax.key] = m ? m[1] : false;
+    });
+  });
+  return { axisValues: vals, axisEnabled: en };
+}
+
+const STYLES = [
+  { id:'s01', name:'Cosmic Motorik Electronics', tags:['electronic','cosmic','cold','minimal','hypnotic'],
+    coreTags:['Kosmische Musik','Berlin School','Motorik Beat','Sequencer Arpeggios','Analog Synthesizer','Electronic Drone','Minimalist','Hypnotic'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[2,true], reverb:[7,true], saturation:[5,true], compression:[2,true], density:[3,true] },
+      rhythm: { tempo:[5,true], complexity:[1,true], mechanical:[8,true], density:[2,true], kickdom:[5,false], swing:[1,true] },
+      vocal: { presence:[0,true], intensity:[5,false], processing:[5,false], register:[5,false], sincerity:[5,false], multivoice:[0,false] },
+      atmosphere: { palette:[10,true], brightness:[6,true], density:[4,true], dissonance:[3,false], samples:[1,false], signature:[5,true] },
+      emotion: { valence:[5,true], intensity:[3,true], nostalgia:[2,false], community:[2,true], menace:[5,false], sincerity:[3,false] },
+      structure: { repetition:[9,true], contrast:[1,true], build:[2,true], duration:[8,true], arc:[2,false], resolution:[1,false] }
+    })
+  },
+  { id:'s02', name:'Harsh Modular Noise', tags:['noise','experimental','harsh','atonal','dark'],
+    coreTags:['Modular Synthesis','Eurorack','Free Jazz','Power Electronics','Harsh Noise Wall','No Wave','Atonal'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[8,true], reverb:[5,false], saturation:[8,true], compression:[6,true], density:[9,true] },
+      rhythm: { tempo:[5,false], complexity:[10,true], mechanical:[3,true], density:[6,true], kickdom:[3,false], swing:[5,false] },
+      vocal: { presence:[0,true], intensity:[5,false], processing:[5,false], register:[5,false], sincerity:[5,false], multivoice:[0,false] },
+      atmosphere: { palette:[8,true], brightness:[8,true], density:[9,true], dissonance:[10,true], samples:[3,false], signature:[8,true] },
+      emotion: { valence:[2,true], intensity:[9,true], nostalgia:[2,false], community:[1,true], menace:[8,true], sincerity:[4,false] },
+      structure: { repetition:[1,true], contrast:[5,false], build:[7,true], duration:[6,false], arc:[8,true], resolution:[0,true] }
+    })
+  },
+  { id:'s03', name:'Industrial Aggrotech Assault', tags:['industrial','aggressive','electronic','dark','dense'],
+    coreTags:['Industrial Metal','Aggrotech','EBM','Death Metal','Darkwave','Coldwave','Techstep','Breakbeat Hardcore'],
+    preset: makePreset({
+      production: { fidelity:[8,true], era:[10,true], reverb:[4,false], saturation:[7,true], compression:[9,true], density:[9,true] },
+      rhythm: { tempo:[8,true], complexity:[6,true], mechanical:[10,true], density:[9,true], kickdom:[8,true], swing:[0,true] },
+      vocal: { presence:[7,true], intensity:[9,true], processing:[9,true], register:[1,true], sincerity:[3,false], multivoice:[5,true] },
+      atmosphere: { palette:[10,true], brightness:[6,true], density:[9,true], dissonance:[7,true], samples:[7,true], signature:[5,false] },
+      emotion: { valence:[2,true], intensity:[9,true], nostalgia:[1,false], community:[6,false], menace:[9,true], sincerity:[5,false] },
+      structure: { repetition:[6,true], contrast:[7,true], build:[8,true], duration:[3,false], arc:[7,true], resolution:[8,true] }
+    })
+  },
+  { id:'s04', name:'Satirical Jazz-Prog Fusion', tags:['prog','jazz','satirical','warm','complex'],
+    coreTags:['Jazz Fusion','Avant-Prog','Comedy Rock','Big Band Rock','70s Progressive','Zappa-esque','RIO'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[2,true], reverb:[6,true], saturation:[5,true], compression:[2,true], density:[8,true] },
+      rhythm: { tempo:[6,true], complexity:[10,true], mechanical:[2,true], density:[8,true], kickdom:[5,false], swing:[6,true] },
+      vocal: { presence:[6,true], intensity:[6,true], processing:[2,true], register:[4,true], sincerity:[8,true], multivoice:[4,true] },
+      atmosphere: { palette:[2,true], brightness:[6,true], density:[8,true], dissonance:[6,true], samples:[0,false], signature:[7,true] },
+      emotion: { valence:[7,true], intensity:[7,true], nostalgia:[3,false], community:[7,true], menace:[3,false], sincerity:[8,true] },
+      structure: { repetition:[1,true], contrast:[9,true], build:[5,false], duration:[7,true], arc:[6,true], resolution:[6,false] }
+    })
+  },
+  { id:'s05', name:'Theatrical Prog-Soul', tags:['prog','theatrical','soul','warm','complex'],
+    coreTags:['Jazz Fusion','Avant-Prog','Big Band Rock','Zappa-esque','RIO','Theatrical Soul-Rock Tenor','Raw Gritty Vocals'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[2,true], reverb:[6,true], saturation:[5,true], compression:[2,true], density:[8,true] },
+      rhythm: { tempo:[5,true], complexity:[9,true], mechanical:[2,true], density:[8,true], kickdom:[5,false], swing:[6,true] },
+      vocal: { presence:[8,true], intensity:[8,true], processing:[3,true], register:[4,true], sincerity:[2,true], multivoice:[3,true] },
+      atmosphere: { palette:[2,true], brightness:[5,true], density:[8,true], dissonance:[5,true], samples:[0,false], signature:[7,true] },
+      emotion: { valence:[6,true], intensity:[8,true], nostalgia:[4,false], community:[7,true], menace:[3,false], sincerity:[2,true] },
+      structure: { repetition:[2,true], contrast:[8,true], build:[7,true], duration:[7,true], arc:[7,true], resolution:[6,false] }
+    })
+  },
+  { id:'s06', name:'Funk-Prog Hybrid', tags:['prog','funk','soul','warm','virtuoso'],
+    coreTags:['Jazz Fusion','Avant-Prog','Big Band Rock','Zappa-esque','70s Funk Lead Vocals','Deep Soulful Voice'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[2,true], reverb:[5,true], saturation:[5,true], compression:[3,true], density:[8,true] },
+      rhythm: { tempo:[6,true], complexity:[8,true], mechanical:[2,true], density:[8,true], kickdom:[6,true], swing:[7,true] },
+      vocal: { presence:[8,true], intensity:[7,true], processing:[2,true], register:[2,true], sincerity:[3,true], multivoice:[3,true] },
+      atmosphere: { palette:[2,true], brightness:[5,true], density:[7,true], dissonance:[4,false], samples:[0,false], signature:[7,true] },
+      emotion: { valence:[7,true], intensity:[7,true], nostalgia:[3,false], community:[8,true], menace:[2,false], sincerity:[3,true] },
+      structure: { repetition:[3,true], contrast:[7,true], build:[6,true], duration:[7,true], arc:[6,true], resolution:[6,false] }
+    })
+  },
+  { id:'s07', name:'Teutonic Industrial Dread', tags:['industrial','cold','electronic','teutonic','dread'],
+    coreTags:['Industrial Drone','Kosmische Musik','Dark Ambient','Minimalist Synth-Pop','Proto-Industrial'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[2,true], reverb:[8,true], saturation:[6,true], compression:[3,true], density:[5,true] },
+      rhythm: { tempo:[3,true], complexity:[2,true], mechanical:[8,true], density:[3,true], kickdom:[5,false], swing:[0,true] },
+      vocal: { presence:[6,true], intensity:[3,true], processing:[8,true], register:[2,true], sincerity:[4,false], multivoice:[3,true] },
+      atmosphere: { palette:[8,true], brightness:[2,true], density:[7,true], dissonance:[6,true], samples:[3,false], signature:[7,true] },
+      emotion: { valence:[1,true], intensity:[7,true], nostalgia:[3,false], community:[3,false], menace:[8,true], sincerity:[3,false] },
+      structure: { repetition:[9,true], contrast:[2,true], build:[2,true], duration:[7,false], arc:[3,false], resolution:[2,false] }
+    })
+  },
+  { id:'s08', name:'Proto-Industrial Krautrock', tags:['krautrock','industrial','proto','minimal','cold'],
+    coreTags:['Minimalist Krautrock','Proto-Industrial','Musique Concrète','Conny Plank Production'],
+    preset: makePreset({
+      production: { fidelity:[5,true], era:[1,true], reverb:[3,true], saturation:[5,true], compression:[2,true], density:[2,true] },
+      rhythm: { tempo:[5,true], complexity:[1,true], mechanical:[7,true], density:[2,true], kickdom:[5,false], swing:[1,true] },
+      vocal: { presence:[5,true], intensity:[3,true], processing:[1,true], register:[3,true], sincerity:[6,true], multivoice:[1,true] },
+      atmosphere: { palette:[5,true], brightness:[3,true], density:[3,true], dissonance:[6,true], samples:[5,true], signature:[6,true] },
+      emotion: { valence:[3,true], intensity:[4,true], nostalgia:[2,false], community:[2,true], menace:[6,true], sincerity:[5,true] },
+      structure: { repetition:[8,true], contrast:[1,true], build:[1,true], duration:[7,false], arc:[2,false], resolution:[2,false] }
+    })
+  },
+  { id:'s09', name:'Robotic Motorik Synth-Pop', tags:['synthpop','robotic','motorik','cold','clean'],
+    coreTags:['Synth-Pop','Electronic','Minimal Synth','Berlin School','Clean Precision'],
+    preset: makePreset({
+      production: { fidelity:[8,true], era:[3,true], reverb:[3,true], saturation:[2,true], compression:[3,true], density:[3,true] },
+      rhythm: { tempo:[6,true], complexity:[1,true], mechanical:[10,true], density:[3,true], kickdom:[6,true], swing:[0,true] },
+      vocal: { presence:[6,true], intensity:[4,true], processing:[8,true], register:[4,true], sincerity:[6,true], multivoice:[3,true] },
+      atmosphere: { palette:[10,true], brightness:[7,true], density:[4,true], dissonance:[2,false], samples:[1,false], signature:[5,false] },
+      emotion: { valence:[5,true], intensity:[3,true], nostalgia:[3,false], community:[4,true], menace:[3,false], sincerity:[5,false] },
+      structure: { repetition:[8,true], contrast:[3,true], build:[3,true], duration:[5,false], arc:[3,false], resolution:[5,false] }
+    })
+  },
+  { id:'s10', name:'Anatolian Psychedelic Rock', tags:['anatolian','psychedelic','warm','satirical','political'],
+    coreTags:['Anatolian Rock','Turkish Psychedelic Rock','Anadolu Pop','Electric Baglama Saz','Fuzz Guitar','Hammond Organ'],
+    preset: makePreset({
+      production: { fidelity:[5,true], era:[2,true], reverb:[5,true], saturation:[6,true], compression:[3,true], density:[6,true] },
+      rhythm: { tempo:[6,true], complexity:[6,true], mechanical:[2,true], density:[5,true], kickdom:[5,false], swing:[3,true] },
+      vocal: { presence:[7,true], intensity:[6,true], processing:[3,true], register:[4,true], sincerity:[7,true], multivoice:[3,true] },
+      atmosphere: { palette:[2,true], brightness:[5,true], density:[6,true], dissonance:[5,true], samples:[0,false], signature:[8,true] },
+      emotion: { valence:[6,true], intensity:[6,true], nostalgia:[6,true], community:[7,true], menace:[3,false], sincerity:[7,true] },
+      structure: { repetition:[5,true], contrast:[6,true], build:[5,true], duration:[5,false], arc:[5,false], resolution:[6,false] }
+    })
+  },
+  { id:'s11', name:'Lo-Fi Studio Outtake', tags:['lofi','experimental','intimate','minimal','warm'],
+    coreTags:['Lo-Fi Acoustic','Experimental','Glitch-Folk','Studio Outtake'],
+    preset: makePreset({
+      production: { fidelity:[2,true], era:[7,false], reverb:[3,true], saturation:[6,true], compression:[2,true], density:[1,true] },
+      rhythm: { tempo:[3,true], complexity:[2,false], mechanical:[2,true], density:[1,true], kickdom:[1,true], swing:[3,false] },
+      vocal: { presence:[5,true], intensity:[2,true], processing:[1,true], register:[4,false], sincerity:[2,true], multivoice:[1,true] },
+      atmosphere: { palette:[1,true], brightness:[4,true], density:[1,true], dissonance:[3,false], samples:[2,true], signature:[3,false] },
+      emotion: { valence:[4,true], intensity:[3,true], nostalgia:[6,true], community:[2,true], menace:[2,false], sincerity:[2,true] },
+      structure: { repetition:[5,false], contrast:[2,false], build:[1,true], duration:[1,true], arc:[1,true], resolution:[2,true] }
+    })
+  },
+  { id:'s12', name:'Hybrid Genre Collision', tags:['hybrid','experimental','complex','warm','chaotic'],
+    coreTags:['Industrial Jazz Fusion','Anatolian Psychedelia','Avant-Prog','8-Bit Chiptune','Big Beat','Zappa-esque','Krautrock','Glitch-Hop'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[8,false], reverb:[5,false], saturation:[6,true], compression:[6,true], density:[9,true] },
+      rhythm: { tempo:[7,true], complexity:[9,true], mechanical:[5,true], density:[7,true], kickdom:[6,true], swing:[4,false] },
+      vocal: { presence:[6,true], intensity:[6,true], processing:[6,true], register:[5,false], sincerity:[7,true], multivoice:[5,true] },
+      atmosphere: { palette:[5,true], brightness:[6,true], density:[8,true], dissonance:[6,true], samples:[6,true], signature:[6,true] },
+      emotion: { valence:[6,true], intensity:[7,true], nostalgia:[5,false], community:[6,false], menace:[5,false], sincerity:[6,false] },
+      structure: { repetition:[2,true], contrast:[10,true], build:[6,true], duration:[6,false], arc:[7,true], resolution:[4,false] }
+    })
+  },
+  { id:'s13', name:'Industrial-Drone Aggrotech', tags:['industrial','aggressive','dark','dense','teutonic'],
+    coreTags:['Industrial Metal','Aggrotech','Death Metal','Darkwave','Coldwave','Industrial Drone','Kosmische Musik','Dark Ambient'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[2,true], reverb:[8,true], saturation:[7,true], compression:[8,true], density:[9,true] },
+      rhythm: { tempo:[3,true], complexity:[5,true], mechanical:[8,true], density:[7,true], kickdom:[7,true], swing:[0,true] },
+      vocal: { presence:[7,true], intensity:[8,true], processing:[8,true], register:[1,true], sincerity:[3,false], multivoice:[5,true] },
+      atmosphere: { palette:[7,true], brightness:[2,true], density:[9,true], dissonance:[7,true], samples:[5,true], signature:[6,true] },
+      emotion: { valence:[1,true], intensity:[9,true], nostalgia:[3,false], community:[2,true], menace:[10,true], sincerity:[4,false] },
+      structure: { repetition:[8,true], contrast:[3,true], build:[5,true], duration:[7,false], arc:[5,false], resolution:[3,false] }
+    })
+  },
+  { id:'s14', name:'Dystopian Electronic Dread', tags:['dystopian','electronic','cold','dread','dense'],
+    coreTags:['Synth-Pop','Electronic','Minimal Synth','Berlin School','Industrial Drone','Kosmische Musik','Dark Ambient','Musique Concrète','Sound Collage'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[3,true], reverb:[8,true], saturation:[5,true], compression:[3,true], density:[7,true] },
+      rhythm: { tempo:[3,true], complexity:[2,true], mechanical:[9,true], density:[3,true], kickdom:[5,false], swing:[0,true] },
+      vocal: { presence:[6,true], intensity:[3,true], processing:[8,true], register:[3,true], sincerity:[5,false], multivoice:[3,true] },
+      atmosphere: { palette:[10,true], brightness:[3,true], density:[8,true], dissonance:[7,true], samples:[8,true], signature:[7,true] },
+      emotion: { valence:[1,true], intensity:[7,true], nostalgia:[4,false], community:[2,true], menace:[9,true], sincerity:[5,false] },
+      structure: { repetition:[8,true], contrast:[3,true], build:[3,true], duration:[7,false], arc:[4,false], resolution:[2,false] }
+    })
+  },
+  { id:'s15', name:'Industrial Anatolian Post-Punk', tags:['industrial','anatolian','postpunk','cold','modern'],
+    coreTags:['Proto-EBM','Minimal Wave','Cold Wave','Industrial Post-Punk','Electric Baglama Saz','Heavy Fuzz Guitar','Hammond Organ'],
+    preset: makePreset({
+      production: { fidelity:[9,true], era:[10,true], reverb:[6,true], saturation:[6,true], compression:[8,true], density:[8,true] },
+      rhythm: { tempo:[7,true], complexity:[6,true], mechanical:[9,true], density:[6,true], kickdom:[8,true], swing:[1,true] },
+      vocal: { presence:[7,true], intensity:[7,true], processing:[7,true], register:[3,true], sincerity:[3,true], multivoice:[3,true] },
+      atmosphere: { palette:[6,true], brightness:[6,true], density:[7,true], dissonance:[6,true], samples:[3,false], signature:[8,true] },
+      emotion: { valence:[2,true], intensity:[8,true], nostalgia:[5,true], community:[5,false], menace:[7,true], sincerity:[3,true] },
+      structure: { repetition:[7,true], contrast:[5,true], build:[6,true], duration:[5,false], arc:[6,true], resolution:[6,false] }
+    })
+  },
+  { id:'s16', name:'Early 80s Electro-Industrial', tags:['industrial','electro','cold','retro80s','minimal'],
+    coreTags:['Early 80s Electro-Industrial','EBM','Minimal Wave','Proto-Industrial'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[4,true], reverb:[6,true], saturation:[5,true], compression:[5,true], density:[4,true] },
+      rhythm: { tempo:[6,true], complexity:[2,true], mechanical:[10,true], density:[4,true], kickdom:[7,true], swing:[0,true] },
+      vocal: { presence:[6,true], intensity:[6,true], processing:[8,true], register:[3,true], sincerity:[5,false], multivoice:[3,true] },
+      atmosphere: { palette:[10,true], brightness:[6,true], density:[5,true], dissonance:[5,true], samples:[5,true], signature:[6,true] },
+      emotion: { valence:[2,true], intensity:[6,true], nostalgia:[4,false], community:[3,true], menace:[7,true], sincerity:[5,false] },
+      structure: { repetition:[7,true], contrast:[4,true], build:[5,false], duration:[4,false], arc:[4,false], resolution:[5,false] }
+    })
+  },
+  { id:'s17', name:'Electro-IDM Hybrid', tags:['electro','idm','hybrid','experimental','dense'],
+    coreTags:['Early 80s Electro-Industrial','EBM','Minimal Wave','Psybreaks','IDM','Wonky','Braindance','Psychedelic Electronica','Experimental Bass'],
+    preset: makePreset({
+      production: { fidelity:[8,true], era:[7,false], reverb:[6,true], saturation:[4,true], compression:[6,true], density:[7,true] },
+      rhythm: { tempo:[7,true], complexity:[9,true], mechanical:[8,true], density:[6,true], kickdom:[6,true], swing:[5,true] },
+      vocal: { presence:[4,true], intensity:[5,true], processing:[9,true], register:[5,false], sincerity:[5,false], multivoice:[4,true] },
+      atmosphere: { palette:[10,true], brightness:[7,true], density:[7,true], dissonance:[6,true], samples:[6,true], signature:[5,false] },
+      emotion: { valence:[5,true], intensity:[6,true], nostalgia:[4,false], community:[3,true], menace:[5,false], sincerity:[5,false] },
+      structure: { repetition:[3,true], contrast:[7,true], build:[6,true], duration:[5,false], arc:[7,true], resolution:[3,false] }
+    })
+  },
+  { id:'s18', name:'Electro-Industrial Post-Punk', tags:['industrial','postpunk','electro','cold','retro80s'],
+    coreTags:['Early 80s Electro-Industrial','EBM','Minimal Wave','Proto-Industrial','Dark Wave'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[4,true], reverb:[7,true], saturation:[5,true], compression:[5,true], density:[5,true] },
+      rhythm: { tempo:[6,true], complexity:[2,true], mechanical:[9,true], density:[4,true], kickdom:[7,true], swing:[0,true] },
+      vocal: { presence:[6,true], intensity:[6,true], processing:[7,true], register:[3,true], sincerity:[4,false], multivoice:[2,true] },
+      atmosphere: { palette:[8,true], brightness:[5,true], density:[6,true], dissonance:[5,true], samples:[3,false], signature:[7,true] },
+      emotion: { valence:[2,true], intensity:[6,true], nostalgia:[5,true], community:[3,true], menace:[7,true], sincerity:[5,false] },
+      structure: { repetition:[7,true], contrast:[5,true], build:[5,false], duration:[4,false], arc:[5,false], resolution:[5,false] }
+    })
+  },
+  { id:'s19', name:'Aggressive Electro-Industrial', tags:['industrial','aggressive','electronic','dark','dense'],
+    coreTags:['Industrial Metal','Aggrotech','Big Beat','Complextro','EBM','Techstep','Breakbeat Hardcore','Acid Breaks','Death Metal','Darkwave','Coldwave'],
+    preset: makePreset({
+      production: { fidelity:[8,true], era:[9,true], reverb:[4,false], saturation:[7,true], compression:[9,true], density:[10,true] },
+      rhythm: { tempo:[8,true], complexity:[7,true], mechanical:[10,true], density:[9,true], kickdom:[8,true], swing:[0,true] },
+      vocal: { presence:[7,true], intensity:[9,true], processing:[9,true], register:[1,true], sincerity:[3,false], multivoice:[5,true] },
+      atmosphere: { palette:[10,true], brightness:[6,true], density:[10,true], dissonance:[7,true], samples:[7,true], signature:[5,false] },
+      emotion: { valence:[1,true], intensity:[10,true], nostalgia:[1,false], community:[6,false], menace:[10,true], sincerity:[5,false] },
+      structure: { repetition:[5,true], contrast:[8,true], build:[9,true], duration:[3,false], arc:[8,true], resolution:[9,true] }
+    })
+  },
+  { id:'s20', name:'Psychedelic Braindance IDM', tags:['idm','experimental','electronic','fluid','psychedelic'],
+    coreTags:['IDM','Wonky','Braindance','Psychedelic Electronica','Experimental Bass'],
+    preset: makePreset({
+      production: { fidelity:[9,true], era:[8,false], reverb:[6,true], saturation:[3,true], compression:[5,true], density:[7,true] },
+      rhythm: { tempo:[6,true], complexity:[10,true], mechanical:[7,true], density:[7,true], kickdom:[5,true], swing:[6,true] },
+      vocal: { presence:[3,true], intensity:[3,true], processing:[10,true], register:[5,false], sincerity:[5,false], multivoice:[3,true] },
+      atmosphere: { palette:[10,true], brightness:[7,true], density:[7,true], dissonance:[6,true], samples:[5,true], signature:[5,false] },
+      emotion: { valence:[6,true], intensity:[5,true], nostalgia:[3,false], community:[2,true], menace:[4,false], sincerity:[5,false] },
+      structure: { repetition:[2,true], contrast:[7,true], build:[8,true], duration:[5,false], arc:[8,true], resolution:[2,false] }
+    })
+  },
+  { id:'s21', name:'Ritualistic Zeuhl Afrobeat', tags:['zeuhl','ritual','warm','complex','spiritual'],
+    coreTags:['Zeuhl','Afrobeat','Anatolian Psychedelia','RIO','Avant-Prog'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[2,true], reverb:[6,true], saturation:[6,true], compression:[3,true], density:[9,true] },
+      rhythm: { tempo:[5,true], complexity:[9,true], mechanical:[1,true], density:[9,true], kickdom:[6,true], swing:[5,true] },
+      vocal: { presence:[8,true], intensity:[7,true], processing:[3,true], register:[2,true], sincerity:[1,true], multivoice:[9,true] },
+      atmosphere: { palette:[3,true], brightness:[5,true], density:[9,true], dissonance:[6,true], samples:[1,false], signature:[8,true] },
+      emotion: { valence:[5,true], intensity:[9,true], nostalgia:[5,false], community:[10,true], menace:[6,true], sincerity:[1,true] },
+      structure: { repetition:[7,true], contrast:[6,true], build:[9,true], duration:[8,true], arc:[8,true], resolution:[7,false] }
+    })
+  },
+  { id:'s22', name:'Militant Belgian EBM', tags:['ebm','industrial','militant','cold','aggressive'],
+    coreTags:['Electronic Body Music','EBM','Belgian Industrial','Militant Dance Music'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[5,true], reverb:[3,true], saturation:[5,true], compression:[7,true], density:[3,true] },
+      rhythm: { tempo:[7,true], complexity:[1,true], mechanical:[10,true], density:[5,true], kickdom:[10,true], swing:[0,true] },
+      vocal: { presence:[7,true], intensity:[8,true], processing:[5,true], register:[3,true], sincerity:[3,false], multivoice:[6,true] },
+      atmosphere: { palette:[10,true], brightness:[5,true], density:[3,true], dissonance:[5,false], samples:[3,false], signature:[6,true] },
+      emotion: { valence:[2,true], intensity:[8,true], nostalgia:[3,false], community:[8,true], menace:[8,true], sincerity:[6,true] },
+      structure: { repetition:[10,true], contrast:[2,true], build:[3,true], duration:[5,false], arc:[2,true], resolution:[5,false] }
+    })
+  },
+  { id:'s23', name:'Sheffield Synth-Pop', tags:['synthpop','sheffield','warm','northern','romantic'],
+    coreTags:['Synth Pop','Electronic Pop','Sheffield Sound','Pure Electronic Palette'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[4,true], reverb:[5,true], saturation:[3,true], compression:[5,true], density:[5,true] },
+      rhythm: { tempo:[6,true], complexity:[1,true], mechanical:[8,true], density:[4,true], kickdom:[7,true], swing:[1,true] },
+      vocal: { presence:[8,true], intensity:[5,true], processing:[3,true], register:[5,true], sincerity:[2,true], multivoice:[6,true] },
+      atmosphere: { palette:[10,true], brightness:[6,true], density:[5,true], dissonance:[2,true], samples:[1,false], signature:[6,true] },
+      emotion: { valence:[5,true], intensity:[6,true], nostalgia:[6,true], community:[7,true], menace:[2,true], sincerity:[2,true] },
+      structure: { repetition:[5,true], contrast:[5,true], build:[5,false], duration:[3,true], arc:[5,false], resolution:[6,true] }
+    })
+  },
+  { id:'s24', name:'Bedroom Cold Wave', tags:['coldwave','lofi','minimal','intimate','melancholic'],
+    coreTags:['Lo-Fi Synth Pop','Minimal Wave','Cold Wave','Dark Synth Pop'],
+    preset: makePreset({
+      production: { fidelity:[3,true], era:[4,true], reverb:[8,true], saturation:[5,true], compression:[3,false], density:[2,true] },
+      rhythm: { tempo:[4,false], complexity:[0,true], mechanical:[7,true], density:[1,true], kickdom:[5,false], swing:[0,true] },
+      vocal: { presence:[7,true], intensity:[7,true], processing:[6,true], register:[3,true], sincerity:[0,true], multivoice:[1,true] },
+      atmosphere: { palette:[7,true], brightness:[3,true], density:[2,true], dissonance:[2,false], samples:[0,false], signature:[6,true] },
+      emotion: { valence:[2,true], intensity:[8,true], nostalgia:[7,false], community:[1,true], menace:[4,false], sincerity:[0,true] },
+      structure: { repetition:[8,true], contrast:[1,true], build:[2,false], duration:[2,false], arc:[2,false], resolution:[2,false] }
+    })
+  },
+  { id:'s25', name:'Industrial Drum-Machine Punk', tags:['industrial','punk','cold','aggressive','minimal'],
+    coreTags:['Industrial Post-Punk','Noise Rock','Drum Machine Punk'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[5,true], reverb:[1,true], saturation:[6,true], compression:[10,true], density:[3,true] },
+      rhythm: { tempo:[8,true], complexity:[1,true], mechanical:[10,true], density:[3,true], kickdom:[6,true], swing:[0,true] },
+      vocal: { presence:[7,true], intensity:[8,true], processing:[1,true], register:[3,true], sincerity:[4,true], multivoice:[1,true] },
+      atmosphere: { palette:[3,true], brightness:[8,true], density:[3,true], dissonance:[7,true], samples:[0,true], signature:[7,true] },
+      emotion: { valence:[2,true], intensity:[9,true], nostalgia:[3,false], community:[2,true], menace:[8,true], sincerity:[4,true] },
+      structure: { repetition:[9,true], contrast:[2,true], build:[3,true], duration:[2,true], arc:[2,true], resolution:[7,false] }
+    })
+  },
+  { id:'s26', name:'Sludge Psychedelic Noise', tags:['psychedelic','noise','dark','chaotic','warm'],
+    coreTags:['Psychedelic Noise Rock','Sludge Punk','Experimental Rock'],
+    preset: makePreset({
+      production: { fidelity:[2,true], era:[5,true], reverb:[6,true], saturation:[9,true], compression:[5,true], density:[8,true] },
+      rhythm: { tempo:[5,true], complexity:[7,true], mechanical:[2,true], density:[10,true], kickdom:[5,true], swing:[3,false] },
+      vocal: { presence:[6,true], intensity:[7,true], processing:[8,true], register:[5,false], sincerity:[7,true], multivoice:[3,true] },
+      atmosphere: { palette:[2,true], brightness:[3,true], density:[9,true], dissonance:[8,true], samples:[5,true], signature:[6,true] },
+      emotion: { valence:[3,true], intensity:[8,true], nostalgia:[4,false], community:[5,false], menace:[7,true], sincerity:[6,true] },
+      structure: { repetition:[3,true], contrast:[8,true], build:[6,true], duration:[6,false], arc:[7,true], resolution:[3,false] }
+    })
+  },
+  { id:'s27', name:'Slavic Art-Pop', tags:['newwave','theatrical','quirky','playful','warm'],
+    coreTags:['New Wave','Art Pop','Quirky Synth Pop','Eastern European Folk Influence'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[3,true], reverb:[4,true], saturation:[5,true], compression:[4,true], density:[5,true] },
+      rhythm: { tempo:[6,true], complexity:[3,true], mechanical:[5,true], density:[4,true], kickdom:[5,false], swing:[3,true] },
+      vocal: { presence:[10,true], intensity:[7,true], processing:[3,true], register:[7,true], sincerity:[8,true], multivoice:[2,true] },
+      atmosphere: { palette:[5,true], brightness:[7,true], density:[5,true], dissonance:[4,false], samples:[0,false], signature:[7,true] },
+      emotion: { valence:[7,true], intensity:[7,true], nostalgia:[4,false], community:[5,false], menace:[5,true], sincerity:[7,true] },
+      structure: { repetition:[5,true], contrast:[7,true], build:[5,false], duration:[3,true], arc:[5,false], resolution:[6,false] }
+    })
+  },
+  { id:'s28', name:'Thrash Industrial Metal', tags:['metal','industrial','aggressive','dense','political'],
+    coreTags:['Industrial Metal','Thrash Industrial','Sample-Heavy Metal'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[6,true], reverb:[3,false], saturation:[8,true], compression:[10,true], density:[10,true] },
+      rhythm: { tempo:[10,true], complexity:[5,true], mechanical:[7,true], density:[10,true], kickdom:[10,true], swing:[0,true] },
+      vocal: { presence:[5,true], intensity:[10,true], processing:[7,true], register:[1,true], sincerity:[4,true], multivoice:[8,true] },
+      atmosphere: { palette:[3,true], brightness:[5,true], density:[10,true], dissonance:[8,true], samples:[8,true], signature:[5,false] },
+      emotion: { valence:[1,true], intensity:[10,true], nostalgia:[2,false], community:[5,true], menace:[10,true], sincerity:[5,true] },
+      structure: { repetition:[7,true], contrast:[5,true], build:[6,true], duration:[3,false], arc:[5,false], resolution:[10,true] }
+    })
+  },
+  { id:'s29', name:'Saxophone Art-Punk', tags:['punk','political','playful','aggressive','warm'],
+    coreTags:['Punk Rock','Saxophone Punk','Art Punk','Anti-Consumerist Punk'],
+    preset: makePreset({
+      production: { fidelity:[4,true], era:[3,true], reverb:[3,true], saturation:[5,true], compression:[5,true], density:[6,true] },
+      rhythm: { tempo:[8,true], complexity:[2,true], mechanical:[2,true], density:[5,true], kickdom:[5,false], swing:[1,true] },
+      vocal: { presence:[8,true], intensity:[7,true], processing:[1,true], register:[7,true], sincerity:[3,true], multivoice:[3,true] },
+      atmosphere: { palette:[1,true], brightness:[8,true], density:[6,true], dissonance:[6,true], samples:[0,true], signature:[8,true] },
+      emotion: { valence:[7,true], intensity:[7,true], nostalgia:[3,false], community:[7,true], menace:[3,true], sincerity:[3,true] },
+      structure: { repetition:[5,true], contrast:[5,true], build:[5,false], duration:[1,true], arc:[4,false], resolution:[7,true] }
+    })
+  },
+  { id:'s30', name:'Tribal Industrial Ritual', tags:['industrial','ritual','dark','dense','spiritual'],
+    coreTags:['Dark Ambient','Industrial','Ritual Music','Tape Loop Composition','Early Electronic Body Music'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[6,true], reverb:[10,true], saturation:[5,true], compression:[4,true], density:[7,true] },
+      rhythm: { tempo:[3,true], complexity:[5,true], mechanical:[7,true], density:[8,true], kickdom:[4,true], swing:[2,true] },
+      vocal: { presence:[5,true], intensity:[4,true], processing:[10,true], register:[2,true], sincerity:[3,true], multivoice:[8,true] },
+      atmosphere: { palette:[6,true], brightness:[1,true], density:[9,true], dissonance:[6,true], samples:[10,true], signature:[6,true] },
+      emotion: { valence:[2,true], intensity:[7,true], nostalgia:[5,true], community:[8,true], menace:[9,true], sincerity:[3,true] },
+      structure: { repetition:[8,true], contrast:[3,true], build:[5,true], duration:[8,true], arc:[5,false], resolution:[2,false] }
+    })
+  },
+  { id:'s31', name:'Dance-Rock Post-Punk', tags:['synthpop','dance','postpunk','warm','melancholic'],
+    coreTags:['Synth Pop','Electronic Post-Punk','Dance Rock','Sequenced Synthesizer','Italo Disco Influence'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[5,true], reverb:[6,true], saturation:[3,true], compression:[5,true], density:[6,true] },
+      rhythm: { tempo:[7,true], complexity:[2,true], mechanical:[8,true], density:[5,true], kickdom:[8,true], swing:[1,true] },
+      vocal: { presence:[6,true], intensity:[4,true], processing:[4,true], register:[3,true], sincerity:[4,true], multivoice:[2,true] },
+      atmosphere: { palette:[8,true], brightness:[6,true], density:[6,true], dissonance:[3,false], samples:[1,false], signature:[7,true] },
+      emotion: { valence:[3,true], intensity:[6,true], nostalgia:[6,true], community:[6,true], menace:[3,false], sincerity:[3,true] },
+      structure: { repetition:[6,true], contrast:[5,true], build:[5,true], duration:[5,false], arc:[5,false], resolution:[5,false] }
+    })
+  },
+  { id:'s32', name:'Political Hi-NRG', tags:['hinrg','political','urgent','dance','warm'],
+    coreTags:['Hi-NRG','Synth Pop','Political Dance Music','Minimal Synth Arrangement'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[4,true], reverb:[5,true], saturation:[3,true], compression:[6,true], density:[3,true] },
+      rhythm: { tempo:[8,true], complexity:[1,true], mechanical:[9,true], density:[4,true], kickdom:[10,true], swing:[0,true] },
+      vocal: { presence:[8,true], intensity:[7,true], processing:[3,true], register:[8,true], sincerity:[2,true], multivoice:[2,true] },
+      atmosphere: { palette:[10,true], brightness:[8,true], density:[3,true], dissonance:[2,true], samples:[0,true], signature:[6,true] },
+      emotion: { valence:[6,true], intensity:[9,true], nostalgia:[3,false], community:[8,true], menace:[3,false], sincerity:[1,true] },
+      structure: { repetition:[7,true], contrast:[5,true], build:[7,true], duration:[3,true], arc:[5,false], resolution:[5,false] }
+    })
+  },
+  { id:'s33', name:'Cavernous Post-Punk', tags:['postpunk','cold','minimal','melancholic','industrial'],
+    coreTags:['Post-Punk','Cold Wave','Gothic Rock Origins','Sparse Arrangement','Martin Hannett Production'],
+    preset: makePreset({
+      production: { fidelity:[6,true], era:[3,true], reverb:[8,true], saturation:[4,true], compression:[3,true], density:[2,true] },
+      rhythm: { tempo:[5,true], complexity:[2,true], mechanical:[6,true], density:[3,true], kickdom:[5,true], swing:[1,true] },
+      vocal: { presence:[7,true], intensity:[4,true], processing:[6,true], register:[3,true], sincerity:[3,true], multivoice:[1,true] },
+      atmosphere: { palette:[4,true], brightness:[4,true], density:[2,true], dissonance:[4,true], samples:[0,false], signature:[8,true] },
+      emotion: { valence:[2,true], intensity:[7,true], nostalgia:[5,true], community:[2,true], menace:[6,true], sincerity:[3,true] },
+      structure: { repetition:[6,true], contrast:[3,true], build:[3,true], duration:[5,false], arc:[3,true], resolution:[3,false] }
+    })
+  },
+  { id:'s34', name:'Genre-Fluid Lo-Fi Parody', tags:['lofi','parody','chaotic','warm','genrefluid'],
+    coreTags:['Genre Fluid Experimental Rock','Lo-Fi Home Recording','Four-Track Cassette'],
+    preset: makePreset({
+      production: { fidelity:[2,true], era:[6,true], reverb:[3,true], saturation:[7,true], compression:[3,true], density:[5,true] },
+      rhythm: { tempo:[5,false], complexity:[5,false], mechanical:[3,true], density:[4,true], kickdom:[5,false], swing:[5,false] },
+      vocal: { presence:[7,true], intensity:[5,true], processing:[6,true], register:[6,true], sincerity:[10,true], multivoice:[5,true] },
+      atmosphere: { palette:[4,true], brightness:[5,true], density:[5,true], dissonance:[5,false], samples:[2,true], signature:[5,false] },
+      emotion: { valence:[6,true], intensity:[5,true], nostalgia:[6,true], community:[5,false], menace:[3,false], sincerity:[10,true] },
+      structure: { repetition:[2,true], contrast:[10,true], build:[4,false], duration:[3,true], arc:[5,false], resolution:[5,false] }
+    })
+  },
+  { id:'s35', name:'Maximalist Neo-Psychedelia', tags:['neopsych','maximalist','warm','naive','cosmic'],
+    coreTags:['Neo-Psychedelia','Space Rock Pop','Experimental Pop','Orchestral Noise Pop','Phil Spector Wall Of Sound'],
+    preset: makePreset({
+      production: { fidelity:[5,true], era:[8,true], reverb:[8,true], saturation:[7,true], compression:[6,true], density:[10,true] },
+      rhythm: { tempo:[5,true], complexity:[3,true], mechanical:[3,true], density:[7,true], kickdom:[5,false], swing:[3,true] },
+      vocal: { presence:[7,true], intensity:[5,true], processing:[6,true], register:[5,true], sincerity:[1,true], multivoice:[10,true] },
+      atmosphere: { palette:[3,true], brightness:[6,true], density:[10,true], dissonance:[4,true], samples:[2,false], signature:[5,false] },
+      emotion: { valence:[7,true], intensity:[8,true], nostalgia:[7,true], community:[7,true], menace:[2,false], sincerity:[1,true] },
+      structure: { repetition:[3,true], contrast:[5,true], build:[7,true], duration:[5,false], arc:[7,true], resolution:[6,false] }
+    })
+  },
+  { id:'s36', name:'Orchestral Chanson', tags:['chanson','orchestral','warm','romantic','melancholic'],
+    coreTags:['Baroque Pop','Orchestral Pop','Cinematic Chanson','Dramatic Baritone Crooner','Lush String Arrangements'],
+    preset: makePreset({
+      production: { fidelity:[7,true], era:[0,true], reverb:[7,true], saturation:[5,true], compression:[1,true], density:[9,true] },
+      rhythm: { tempo:[4,true], complexity:[3,true], mechanical:[1,true], density:[3,true], kickdom:[3,true], swing:[3,true] },
+      vocal: { presence:[9,true], intensity:[7,true], processing:[5,true], register:[2,true], sincerity:[2,true], multivoice:[2,true] },
+      atmosphere: { palette:[1,true], brightness:[5,true], density:[9,true], dissonance:[2,true], samples:[0,true], signature:[8,true] },
+      emotion: { valence:[3,true], intensity:[8,true], nostalgia:[7,true], community:[3,true], menace:[2,false], sincerity:[1,true] },
+      structure: { repetition:[3,true], contrast:[6,true], build:[8,true], duration:[5,true], arc:[8,true], resolution:[7,true] }
+    })
+  },
+  { id:'s37', name:'Vocoder Electro-Funk', tags:['electro','retro','playful','mechanical','funk'],
+    coreTags:['Old School Electro','Vocoder Hip Hop','Breakdance Music','808 Electro Funk','Retro-Futurist Aesthetic'],
+    preset: makePreset({
+      production: { fidelity:[5,true], era:[4,true], reverb:[4,true], saturation:[4,true], compression:[5,true], density:[3,true] },
+      rhythm: { tempo:[6,true], complexity:[2,true], mechanical:[10,true], density:[4,true], kickdom:[7,true], swing:[6,true] },
+      vocal: { presence:[7,true], intensity:[5,true], processing:[9,true], register:[5,true], sincerity:[6,true], multivoice:[5,true] },
+      atmosphere: { palette:[10,true], brightness:[7,true], density:[4,true], dissonance:[2,true], samples:[5,true], signature:[6,true] },
+      emotion: { valence:[8,true], intensity:[6,true], nostalgia:[5,true], community:[8,true], menace:[2,false], sincerity:[7,true] },
+      structure: { repetition:[7,true], contrast:[3,true], build:[3,true], duration:[3,true], arc:[3,false], resolution:[5,false] }
+    })
+  },
+  { id:'s38', name:'Raw Gangsta Hip-Hop', tags:['hiphop','aggressive','political','documentary','warm'],
+    coreTags:['Gangsta Rap','West Coast Hip Hop','G-Funk','Aggressive Boom Bap'],
+    preset: makePreset({
+      production: { fidelity:[4,true], era:[5,true], reverb:[2,true], saturation:[5,true], compression:[6,true], density:[3,true] },
+      rhythm: { tempo:[5,true], complexity:[2,true], mechanical:[7,true], density:[3,true], kickdom:[8,true], swing:[7,true] },
+      vocal: { presence:[10,true], intensity:[8,true], processing:[1,true], register:[3,true], sincerity:[3,true], multivoice:[7,true] },
+      atmosphere: { palette:[3,true], brightness:[5,true], density:[3,true], dissonance:[3,true], samples:[7,true], signature:[6,true] },
+      emotion: { valence:[2,true], intensity:[8,true], nostalgia:[3,false], community:[7,true], menace:[8,true], sincerity:[3,true] },
+      structure: { repetition:[5,true], contrast:[4,true], build:[4,false], duration:[4,true], arc:[4,false], resolution:[6,false] }
+    })
+  }
+];
+
+// ==================== LYRIC FRAGMENTS ====================
+const LYRIC_THEMES = [
+  { text:'Political satire, authority mocked', tags:['political','satirical'] },
+  { text:'Systemic critique, structural analysis as fury', tags:['political','aggressive'] },
+  { text:'Spiritual longing, devotional fragments', tags:['spiritual','warm','ritual'] },
+  { text:'OSINT as metaphor, verification as ritual', tags:['documentary','cold'] },
+  { text:'Technological anxiety, digital dehumanisation', tags:['cold','industrial','dystopian','electronic'] },
+  { text:'Anatolian displacement, homeland fragmented', tags:['anatolian','warm','melancholic'] },
+  { text:'Consumerism dissected, identity as product', tags:['political','satirical','punk'] },
+  { text:'Surveillance documented, the watched watching', tags:['cold','documentary','industrial'] },
+  { text:'Democratic erosion, institutions catalogued', tags:['political','documentary','cold'] },
+  { text:'Fatherhood, ordinary domestic miracles', tags:['warm','intimate','naive'] },
+  { text:'Cosmic wonder, the universe as personal', tags:['cosmic','warm','naive'] },
+  { text:'Existential crisis compressed into pop', tags:['melancholic','minimal'] },
+  { text:'Media criticism, the feed as landscape', tags:['satirical','documentary','cold'] },
+  { text:'Urban decay, post-industrial geography', tags:['industrial','cold','melancholic'] },
+  { text:'Body as political battleground, defiance', tags:['political','aggressive','urgent'] },
+  { text:'Algorithmic control, compliance as theme', tags:['cold','industrial','militant'] },
+  { text:'War documented without metaphor', tags:['documentary','cold','aggressive'] },
+  { text:'Everyday objects treated with reverence', tags:['playful','naive','warm'] },
+  { text:'Sacred and profane collision', tags:['ritual','spiritual','dark'] },
+  { text:'Memory corrupted, nostalgia as horror', tags:['dark','melancholic','experimental'] },
+  { text:'Truth vs disinformation, epistemic warfare', tags:['political','documentary'] },
+  { text:'Ecological anxiety, microplastics in blood', tags:['dark','satirical','documentary'] },
+  { text:'Romantic melancholy, European transience', tags:['romantic','melancholic','chanson'] },
+  { text:'The scroll as lifestyle, doom as content', tags:['satirical','chaotic'] },
+];
+const LYRIC_TONES = [
+  { text:'cold forensic detachment', tags:['cold','documentary','industrial'] },
+  { text:'theatrical menace, black comedy', tags:['satirical','theatrical','dark'] },
+  { text:'naive sincerity, total conviction', tags:['warm','naive'] },
+  { text:'bratty confrontational glee', tags:['punk','playful','aggressive'] },
+  { text:'deadpan bureaucratic narration', tags:['satirical','cold','documentary'] },
+  { text:'warm devotional intimacy', tags:['spiritual','warm','intimate'] },
+  { text:'articulate fury, controlled rage', tags:['political','aggressive'] },
+  { text:'playful menace, gothic fairy tale', tags:['theatrical','quirky','playful'] },
+  { text:'stream of consciousness, hallucinogenic', tags:['chaotic','psychedelic','experimental'] },
+  { text:'melancholic restraint, devastation through understatement', tags:['melancholic','cold','minimal'] },
+  { text:'euphoric party energy masking despair', tags:['dance','chaotic','hinrg'] },
+  { text:'intellectual absurdism, comedy as analysis', tags:['satirical','parody'] },
+  { text:'clinical documentation, no editorial', tags:['documentary','cold','minimal'] },
+  { text:'romantic cinematic grandeur', tags:['romantic','chanson','warm'] },
+  { text:'militant command, barked syllables', tags:['militant','aggressive','cold','ebm'] },
+  { text:'joyful declaration, punk reverence', tags:['playful','warm','punk'] },
+];
+const LYRIC_TEXTURES = [
+  { text:'whispered then screamed', tags:['dynamic','aggressive','intimate'] },
+  { text:'spoken word, precise rhythm', tags:['spoken','political','documentary'] },
+  { text:'chanted ritual incantation', tags:['ritual','spiritual','zeuhl'] },
+  { text:'fragmented phonemes, no language', tags:['experimental','cold'] },
+  { text:'found text collage, sampled speech', tags:['satirical','documentary'] },
+  { text:'multiple voices trading testimony', tags:['documentary','political','aggressive','hiphop'] },
+  { text:'falsetto as defiance', tags:['urgent','political','hinrg'] },
+  { text:'monotone over vast reverb', tags:['cold','melancholic','minimal','postpunk'] },
+  { text:'voice cracking with sincerity', tags:['coldwave','warm'] },
+  { text:'vocoder-processed robot funk', tags:['retro','playful','mechanical','electro'] },
+  { text:'yelping, swooping between octaves', tags:['theatrical','quirky','playful','newwave'] },
+  { text:'baritone crooning over orchestra', tags:['romantic','chanson','warm'] },
+  { text:'sweet unison over distortion', tags:['naive','punk'] },
+  { text:'screamed and buried in the mix', tags:['aggressive','industrial','dense','metal'] },
+  { text:'operatic from someone who cannot quite sing opera', tags:['coldwave','minimal'] },
+];
+const LYRIC_EMOTIONS = [
+  { text:'Schadenfreude, Weltschmerz', tags:['satirical','cold','political'] },
+  { text:'Tarab, Sama, Duende', tags:['spiritual','warm','ritual','anatolian'] },
+  { text:'Toska, Kenopsia', tags:['melancholic','cold','industrial'] },
+  { text:'Hiraeth, Sehnsucht', tags:['melancholic','warm','romantic'] },
+  { text:'Lachesism, Zemblanity', tags:['dark','aggressive','chaotic'] },
+  { text:'Mono No Aware, Sonder', tags:['warm','naive','cosmic'] },
+  { text:'Desbundança, Kilig', tags:['playful','warm','dance'] },
+  { text:'Saudade Electrónica', tags:['melancholic','dance','cold','synthpop'] },
+  { text:'Ruinenlust, Natsukashii', tags:['dark','melancholic','industrial'] },
+  { text:'Vemödalen, Anecdoche', tags:['satirical','parody'] },
+  { text:'Rückkehrunruhe, Hüzün', tags:['anatolian','melancholic','warm'] },
+  { text:'Fremdschämen, Schadenfreude', tags:['satirical','playful','punk'] },
+  { text:'Yūgen, Wabi-Sabi', tags:['spiritual','minimal','warm'] },
+  { text:'Forelsket, Lykke', tags:['playful','warm'] },
+  { text:'Duende, Toska', tags:['dark','warm','spiritual'] },
+];
+
+// ==================== UTILITIES ====================
+const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+function getTagScore(itemTags, styleTags) {
+  if (!styleTags || !itemTags) return 0;
+  return itemTags.filter(t => styleTags.includes(t)).length;
+}
+function weightedRandom(items, styleTags, matchEnabled) {
+  if (!matchEnabled) return rand(items);
+  const scored = items.map(item => ({ item, score: getTagScore(item.tags, styleTags) + 1 }));
+  const total = scored.reduce((s, x) => s + x.score, 0);
+  let r = Math.random() * total;
+  for (const { item, score } of scored) {
+    r -= score;
+    if (r <= 0) return item;
+  }
+  return scored[scored.length - 1].item;
+}
+function assembleLyric(theme, tone, texture, emotion) {
+  return [theme, tone, texture, emotion].filter(Boolean).join(', ');
+}
+
+function categoryFragment(category, values, enabled) {
+  return category.axes
+    .filter(ax => enabled[ax.key])
+    .map(ax => ax.bands[values[ax.key]])
+    .join(', ');
+}
+
+function assembleFullPrompt(coreFragment, axisValues, axisEnabled) {
+  const parts = [coreFragment];
+  CATEGORIES.forEach(cat => {
+    const frag = categoryFragment(cat, axisValues[cat.key], axisEnabled[cat.key]);
+    if (frag) parts.push(frag);
+  });
+  return parts.filter(Boolean).join(', ');
+}
+
+const STORAGE_KEY = 'suno_lab_saved_v3';
+const BUDGET = 1000;
+
+// ==================== SMALL COMPONENTS ====================
+function Stars({ rating, onChange, size=14, interactive=true }) {
+  return (
+    <div style={{ display:'inline-flex', gap:1 }}>
+      {[1,2,3,4,5].map(n => (
+        <span key={n}
+          onClick={interactive ? (e) => { e.stopPropagation(); onChange(rating === n ? 0 : n); } : undefined}
+          style={{ cursor: interactive ? 'pointer' : 'default', color: n <= rating ? '#f59e0b' : '#3f3f46',
+            fontSize: size, lineHeight: 1, userSelect:'none' }}>★</span>
+      ))}
+    </div>
+  );
+}
+
+function CopyButton({ text, label='COPY' }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button onClick={() => { navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+      style={{ background: copied ? '#22c55e' : '#f59e0b', color:'#09090b', border:'none', padding:'6px 14px',
+        fontSize:10, fontWeight:700, cursor:'pointer', letterSpacing:'0.1em', textTransform:'uppercase' }}>
+      {copied ? '\u2713 COPIED' : label}
+    </button>
+  );
+}
+
+// ==================== SPIDER CHART CATEGORY ====================
+function CategoryPanel({ category, values, enabled, locked, onValueChange, onEnabledChange, onLockedChange }) {
+  const canvasRef = useRef(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    if (!canvasRef.current) return;
+    const ctx = canvasRef.current.getContext('2d');
+    const c = category.color;
+    // Convert hex color to rgba for fill
+    const hex = c.replace('#','');
+    const r = parseInt(hex.substring(0,2),16);
+    const g = parseInt(hex.substring(2,4),16);
+    const b = parseInt(hex.substring(4,6),16);
+    const fillColor = `rgba(${r},${g},${b},0.22)`;
+    const strokeColor = c;
+    const mutedStroke = 'rgba(180,178,169,0.40)';
+    const mutedFill = 'rgba(180,178,169,0.08)';
+
+    const chart = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels: category.axes.map(a => a.label),
+        datasets: [{
+          label: category.label,
+          data: category.axes.map(a => enabled[a.key] ? values[a.key] : 0),
+          backgroundColor: fillColor,
+          borderColor: strokeColor,
+          borderWidth: 2,
+          pointBackgroundColor: category.axes.map(a => enabled[a.key] ? strokeColor : mutedStroke),
+          pointBorderColor: category.axes.map(a => enabled[a.key] ? strokeColor : mutedStroke),
+          pointRadius: 3,
+          pointHoverRadius: 5
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: {
+          r: {
+            min: 0, max: 10,
+            ticks: { stepSize: 2, display: false },
+            grid: { color: 'rgba(255,255,255,0.08)' },
+            angleLines: { color: 'rgba(255,255,255,0.08)' },
+            pointLabels: { color: 'rgba(255,255,255,0.60)', font: { size: 10, family: 'inherit' } }
+          }
+        },
+        animation: { duration: 160 }
+      }
+    });
+    chartRef.current = chart;
+    return () => { chart.destroy(); };
+  }, [category]);
+
+  useEffect(() => {
+    if (!chartRef.current) return;
+    const c = category.color;
+    const hex = c.replace('#','');
+    const r = parseInt(hex.substring(0,2),16);
+    const g = parseInt(hex.substring(2,4),16);
+    const b = parseInt(hex.substring(4,6),16);
+    const fillColor = `rgba(${r},${g},${b},0.22)`;
+    const strokeColor = c;
+    const mutedStroke = 'rgba(180,178,169,0.40)';
+    const mutedFill = 'rgba(180,178,169,0.08)';
+    const anyActive = category.axes.some(a => enabled[a.key]);
+    chartRef.current.data.datasets[0].data = category.axes.map(a => enabled[a.key] ? values[a.key] : 0);
+    chartRef.current.data.datasets[0].pointBackgroundColor = category.axes.map(a => enabled[a.key] ? strokeColor : mutedStroke);
+    chartRef.current.data.datasets[0].pointBorderColor = category.axes.map(a => enabled[a.key] ? strokeColor : mutedStroke);
+    chartRef.current.data.datasets[0].backgroundColor = anyActive ? fillColor : mutedFill;
+    chartRef.current.data.datasets[0].borderColor = anyActive ? strokeColor : mutedStroke;
+    chartRef.current.update('none');
+  }, [values, enabled, category]);
+
+  const fragment = categoryFragment(category, values, enabled);
+  const fragLen = fragment.length;
+
+  return (
+    <div style={{ border:'1px solid #1a1a1e', background:'#0c0c0e', padding:'12px', marginBottom:10 }}>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', marginBottom:8 }}>
+        <span style={{ fontSize:10, letterSpacing:'0.2em', color: category.color, fontWeight:700, textTransform:'uppercase' }}>{category.label}</span>
+        <span style={{ fontSize:9, color:'#71717a', fontVariantNumeric:'tabular-nums' }}>{fragLen} chars</span>
+      </div>
+      <div style={{ display:'grid', gridTemplateColumns:'minmax(0, 180px) minmax(0, 1fr)', gap:12 }}>
+        <div style={{ position:'relative', height:200 }}>
+          <canvas ref={canvasRef} />
+        </div>
+        <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
+          {category.axes.map(axis => {
+            const v = values[axis.key]; const on = enabled[axis.key]; const lk = locked[axis.key];
+            return (
+              <div key={axis.key} style={{ display:'flex', alignItems:'center', gap:6, fontSize:10 }}>
+                <button onClick={() => onLockedChange(axis.key, !lk)} title={lk ? 'Unlock (mutate will change this)' : 'Lock (mutate will preserve this)'}
+                  style={{ background:'none', border:'1px solid '+(lk ? '#f59e0b' : '#27272a'), color: lk ? '#f59e0b' : '#3f3f46',
+                    width:16, height:16, minWidth:16, cursor:'pointer', fontSize:9, lineHeight:1, padding:0, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                  {lk ? '\uD83D\uDD12' : '\uD83D\uDD13'}
+                </button>
+                <input type="checkbox" checked={on} onChange={e => onEnabledChange(axis.key, e.target.checked)}
+                  style={{ width:12, height:12, cursor:'pointer', flexShrink:0 }} />
+                <span style={{ width:70, color:'#a1a1aa', letterSpacing:'0.03em', fontSize:9, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flexShrink:0 }}>{axis.label}</span>
+                <input type="range" min={0} max={10} step={1} value={v} onChange={e => onValueChange(axis.key, parseInt(e.target.value, 10))}
+                  disabled={!on} style={{ flex:1, minWidth:40, opacity: on ? 1 : 0.35 }} />
+                <span style={{ width:16, textAlign:'right', color:'#e4e4e7', fontSize:9, fontVariantNumeric:'tabular-nums', flexShrink:0 }}>{v}</span>
+                <span style={{ width:110, fontSize:9, color: on ? '#d4d4d8' : '#52525b', opacity: on ? 1 : 0.5, textDecoration: on ? 'none' : 'line-through', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{axis.bands[v]}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==================== CORE TAGS PANEL ====================
+function CoreTagsPanel({ style, activeTags, onToggleTag }) {
+  return (
+    <div style={{ padding:'10px 12px', border:'1px solid #1a1a1e', background:'#0c0c0e', marginBottom:10 }}>
+      <div style={{ fontSize:10, letterSpacing:'0.2em', color:'#f59e0b', fontWeight:700, marginBottom:8 }}>CORE IDENTITY (toggleable tags)</div>
+      <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>
+        {style.coreTags.map(tag => {
+          const on = activeTags.includes(tag);
+          return (
+            <button key={tag} onClick={() => onToggleTag(tag)}
+              style={{ background: on ? '#f59e0b' : '#18181b', color: on ? '#09090b' : '#71717a',
+                border:'1px solid '+(on ? '#f59e0b' : '#3f3f46'), padding:'3px 8px', fontSize:10, cursor:'pointer',
+                letterSpacing:'0.03em', fontFamily:'inherit' }}>
+              {tag}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ==================== SAVE DIALOG ====================
+function SaveDialog({ open, onClose, onSave, defaultName }) {
+  const [name, setName] = useState(defaultName || '');
+  const [rating, setRating] = useState(0);
+  useEffect(() => { if (open) { setName(defaultName || ''); setRating(0); } }, [open, defaultName]);
+  if (!open) return null;
+  return (
+    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.75)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:16 }}>
+      <div style={{ background:'#18181b', border:'1px solid #f59e0b', padding:24, maxWidth:420, width:'100%' }}>
+        <div style={{ fontSize:11, letterSpacing:'0.2em', color:'#f59e0b', marginBottom:16 }}>SAVE CONFIGURATION</div>
+        <div style={{ fontSize:10, color:'#a1a1aa', marginBottom:6 }}>NAME</div>
+        <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Bedroom Cold Wave Session 1"
+          style={{ width:'100%', marginBottom:16 }} autoFocus onKeyDown={e => { if (e.key === 'Enter' && name.trim()) onSave(name.trim(), rating); }} />
+        <div style={{ fontSize:10, color:'#a1a1aa', marginBottom:6 }}>RATING (OPTIONAL)</div>
+        <div style={{ marginBottom:20 }}><Stars rating={rating} onChange={setRating} size={22} /></div>
+        <div style={{ display:'flex', gap:8, justifyContent:'flex-end' }}>
+          <button onClick={onClose} style={{ background:'none', border:'1px solid #3f3f46', color:'#a1a1aa', padding:'8px 16px', fontSize:11, cursor:'pointer', letterSpacing:'0.1em' }}>CANCEL</button>
+          <button onClick={() => name.trim() && onSave(name.trim(), rating)} disabled={!name.trim()}
+            style={{ background: name.trim() ? '#f59e0b' : '#3f3f46', border:'none', color:'#09090b',
+              padding:'8px 16px', fontSize:11, fontWeight:700, cursor: name.trim() ? 'pointer' : 'not-allowed', letterSpacing:'0.1em' }}>SAVE</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==================== LIBRARY ====================
+function Library({ saved, onLoad, onDelete, onRate, onRename }) {
+  const [sortBy, setSortBy] = useState('date');
+  const [filterMin, setFilterMin] = useState(0);
+  const [editingId, setEditingId] = useState(null);
+  const [editName, setEditName] = useState('');
+
+  const sorted = useMemo(() => {
+    const f = saved.filter(p => (p.rating||0) >= filterMin);
+    const a = [...f];
+    if (sortBy === 'date') a.sort((x,y) => (y.created||'').localeCompare(x.created||''));
+    else if (sortBy === 'rating') a.sort((x,y) => (y.rating||0) - (x.rating||0));
+    else if (sortBy === 'name') a.sort((x,y) => x.name.localeCompare(y.name));
+    return a;
+  }, [saved, sortBy, filterMin]);
+
+  const startEdit = (p) => { setEditingId(p.id); setEditName(p.name); };
+  const commitEdit = () => { if (editingId && editName.trim()) onRename(editingId, editName.trim()); setEditingId(null); };
+
+  return (
+    <div style={{ borderTop:'2px solid #f59e0b', background:'#0c0c0e' }}>
+      <div style={{ padding:'14px 20px', borderBottom:'1px solid #1a1a1e', display:'flex', alignItems:'center', flexWrap:'wrap', gap:12 }}>
+        <span style={{ fontSize:11, letterSpacing:'0.2em', color:'#f59e0b', fontWeight:700 }}>LIBRARY</span>
+        <span style={{ fontSize:10, color:'#52525b' }}>{saved.length} SAVED</span>
+        <div style={{ flex:1 }} />
+        <div style={{ display:'flex', alignItems:'center', gap:6 }}>
+          <span style={{ fontSize:9, color:'#71717a' }}>MIN ★</span>
+          <select value={filterMin} onChange={e => setFilterMin(parseInt(e.target.value,10))}
+            style={{ background:'#18181b', color:'#e4e4e7', border:'1px solid #3f3f46', padding:'3px 6px', fontSize:10 }}>
+            {[0,1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <div style={{ display:'flex', alignItems:'center', gap:6 }}>
+          <span style={{ fontSize:9, color:'#71717a' }}>SORT</span>
+          <select value={sortBy} onChange={e => setSortBy(e.target.value)}
+            style={{ background:'#18181b', color:'#e4e4e7', border:'1px solid #3f3f46', padding:'3px 6px', fontSize:10 }}>
+            <option value="date">Date</option><option value="rating">Rating</option><option value="name">Name</option>
+          </select>
+        </div>
+      </div>
+      {sorted.length === 0 ? (
+        <div style={{ padding:'32px 20px', textAlign:'center', color:'#52525b', fontSize:11, lineHeight:1.8 }}>
+          {saved.length === 0 ? 'No saved configurations yet. Build a prompt and hit SAVE to add it here.' : 'No items match the current filter.'}
+        </div>
+      ) : (
+        <div style={{ maxHeight:340, overflowY:'auto' }}>
+          <table style={{ width:'100%', borderCollapse:'collapse', fontSize:11 }}>
+            <thead>
+              <tr style={{ background:'#111113', position:'sticky', top:0 }}>
+                <th style={{ textAlign:'left', padding:'8px 12px', fontSize:9, letterSpacing:'0.15em', color:'#71717a', borderBottom:'1px solid #27272a' }}>NAME</th>
+                <th style={{ textAlign:'left', padding:'8px 12px', fontSize:9, letterSpacing:'0.15em', color:'#71717a', borderBottom:'1px solid #27272a' }}>RATING</th>
+                <th style={{ textAlign:'left', padding:'8px 12px', fontSize:9, letterSpacing:'0.15em', color:'#71717a', borderBottom:'1px solid #27272a' }}>STYLE</th>
+                <th style={{ textAlign:'left', padding:'8px 12px', fontSize:9, letterSpacing:'0.15em', color:'#71717a', borderBottom:'1px solid #27272a' }}>DATE</th>
+                <th style={{ textAlign:'right', padding:'8px 12px', fontSize:9, letterSpacing:'0.15em', color:'#71717a', borderBottom:'1px solid #27272a' }}>ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map(p => {
+                const styleName = (STYLES.find(s => s.id === p.styleId) || {}).name || p.styleId;
+                const dateStr = p.created ? new Date(p.created).toLocaleDateString() : '';
+                return (
+                  <tr key={p.id} style={{ borderBottom:'1px solid #1a1a1e' }}>
+                    <td style={{ padding:'8px 12px', color:'#e4e4e7' }}>
+                      {editingId === p.id ? (
+                        <input type="text" value={editName} onChange={e => setEditName(e.target.value)}
+                          onBlur={commitEdit} onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') setEditingId(null); }}
+                          autoFocus style={{ width:'100%', padding:'4px 6px', fontSize:11 }} />
+                      ) : (
+                        <span onClick={() => startEdit(p)} title="Click to rename" style={{ cursor:'pointer' }}>{p.name}</span>
+                      )}
+                    </td>
+                    <td style={{ padding:'8px 12px' }}><Stars rating={p.rating || 0} onChange={(r) => onRate(p.id, r)} /></td>
+                    <td style={{ padding:'8px 12px', color:'#a1a1aa', fontSize:10 }}>{styleName}</td>
+                    <td style={{ padding:'8px 12px', color:'#71717a', fontSize:10 }}>{dateStr}</td>
+                    <td style={{ padding:'8px 12px', textAlign:'right' }}>
+                      <button onClick={() => onLoad(p)} style={{ background:'#f59e0b', border:'none', color:'#09090b', padding:'4px 10px', fontSize:9, fontWeight:700, cursor:'pointer', letterSpacing:'0.1em', marginRight:4 }}>LOAD</button>
+                      <button onClick={() => { if (confirm('Delete "'+p.name+'"?')) onDelete(p.id); }} style={{ background:'none', border:'1px solid #3f3f46', color:'#a1a1aa', padding:'4px 8px', fontSize:9, cursor:'pointer' }}>✕</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==================== MAIN APP ====================
+function App() {
+  const [selectedStyleId, setSelectedStyleId] = useState(STYLES[23].id); // s24 default demo
+  const style = useMemo(() => STYLES.find(s => s.id === selectedStyleId), [selectedStyleId]);
+
+  const [activeCoreTags, setActiveCoreTags] = useState(() => [...STYLES[23].coreTags]);
+  const [axisValues, setAxisValues] = useState(() => JSON.parse(JSON.stringify(STYLES[23].preset.axisValues)));
+  const [axisEnabled, setAxisEnabled] = useState(() => JSON.parse(JSON.stringify(STYLES[23].preset.axisEnabled)));
+  const [axisLocked, setAxisLocked] = useState(() => defaultLockedState());
+
+  const [matchLyrics, setMatchLyrics] = useState(true);
+  const [lyricParts, setLyricParts] = useState({ theme:null, tone:null, texture:null, emotion:null });
+
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [saved, setSaved] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch {}
+  }, [saved]);
+
+  const handleStyleChange = useCallback((id) => {
+    const s = STYLES.find(x => x.id === id);
+    if (!s) return;
+    setSelectedStyleId(id);
+    setActiveCoreTags([...s.coreTags]);
+    setAxisValues(JSON.parse(JSON.stringify(s.preset.axisValues)));
+    setAxisEnabled(JSON.parse(JSON.stringify(s.preset.axisEnabled)));
+    setAxisLocked(defaultLockedState());
+  }, []);
+
+  const toggleCoreTag = useCallback((tag) => {
+    setActiveCoreTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]);
+  }, []);
+
+  const setAxisValue = useCallback((catKey, axKey, v) => {
+    setAxisValues(prev => ({ ...prev, [catKey]: { ...prev[catKey], [axKey]: v } }));
+  }, []);
+
+  const setAxisEnable = useCallback((catKey, axKey, on) => {
+    setAxisEnabled(prev => ({ ...prev, [catKey]: { ...prev[catKey], [axKey]: on } }));
+  }, []);
+
+  const setAxisLock = useCallback((catKey, axKey, lk) => {
+    setAxisLocked(prev => ({ ...prev, [catKey]: { ...prev[catKey], [axKey]: lk } }));
+  }, []);
+
+  const resetStylePreset = useCallback(() => {
+    setActiveCoreTags([...style.coreTags]);
+    setAxisValues(JSON.parse(JSON.stringify(style.preset.axisValues)));
+    setAxisEnabled(JSON.parse(JSON.stringify(style.preset.axisEnabled)));
+    setAxisLocked(defaultLockedState());
+  }, [style]);
+
+  const randomiseAllAxes = useCallback(() => {
+    setAxisValues(prev => {
+      const next = {};
+      CATEGORIES.forEach(cat => {
+        next[cat.key] = {};
+        cat.axes.forEach(ax => {
+          next[cat.key][ax.key] = axisLocked[cat.key][ax.key] ? prev[cat.key][ax.key] : Math.floor(Math.random() * 11);
+        });
+      });
+      return next;
+    });
+  }, [axisLocked]);
+
+  const coreFragment = activeCoreTags.join(', ');
+  const stylePrompt = useMemo(() => assembleFullPrompt(coreFragment, axisValues, axisEnabled), [coreFragment, axisValues, axisEnabled]);
+  const styleChars = stylePrompt.length;
+
+  const generateLyric = useCallback(() => {
+    const tags = style.tags;
+    setLyricParts({
+      theme: weightedRandom(LYRIC_THEMES, tags, matchLyrics),
+      tone: weightedRandom(LYRIC_TONES, tags, matchLyrics),
+      texture: weightedRandom(LYRIC_TEXTURES, tags, matchLyrics),
+      emotion: weightedRandom(LYRIC_EMOTIONS, tags, matchLyrics),
+    });
+  }, [style, matchLyrics]);
+
+  const rerollPart = useCallback((part) => {
+    const tags = style.tags;
+    const pools = { theme: LYRIC_THEMES, tone: LYRIC_TONES, texture: LYRIC_TEXTURES, emotion: LYRIC_EMOTIONS };
+    setLyricParts(prev => ({ ...prev, [part]: weightedRandom(pools[part], tags, matchLyrics) }));
+  }, [style, matchLyrics]);
+
+  const lyricPrompt = useMemo(() => {
+    const { theme, tone, texture, emotion } = lyricParts;
+    if (!theme) return '';
+    return assembleLyric(theme.text, tone.text, texture.text, emotion.text);
+  }, [lyricParts]);
+  const lyricChars = lyricPrompt.length;
+
+  // Save/load
+  const doSave = useCallback((name, rating) => {
+    const entry = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+      name, rating: rating || 0, styleId: selectedStyleId,
+      activeCoreTags: [...activeCoreTags],
+      axisValues: JSON.parse(JSON.stringify(axisValues)),
+      axisEnabled: JSON.parse(JSON.stringify(axisEnabled)),
+      axisLocked: JSON.parse(JSON.stringify(axisLocked)),
+      lyricParts: lyricParts.theme ? {...lyricParts} : null,
+      stylePrompt, lyricPrompt,
+      created: new Date().toISOString(),
+    };
+    setSaved(prev => [entry, ...prev]);
+    setSaveDialogOpen(false);
+  }, [selectedStyleId, activeCoreTags, axisValues, axisEnabled, lyricParts, stylePrompt, lyricPrompt]);
+
+  const loadEntry = useCallback((p) => {
+    setSelectedStyleId(p.styleId);
+    setActiveCoreTags(p.activeCoreTags || []);
+    setAxisValues(p.axisValues || defaultAxisState().axisValues);
+    setAxisEnabled(p.axisEnabled || defaultAxisState().axisEnabled);
+    setAxisLocked(p.axisLocked || defaultLockedState());
+    setLyricParts(p.lyricParts || { theme:null, tone:null, texture:null, emotion:null });
+    window.scrollTo({ top:0, behavior:'smooth' });
+  }, []);
+
+  const deleteEntry = useCallback((id) => { setSaved(prev => prev.filter(p => p.id !== id)); }, []);
+  const rateEntry = useCallback((id, rating) => { setSaved(prev => prev.map(p => p.id === id ? { ...p, rating } : p)); }, []);
+  const renameEntry = useCallback((id, name) => { setSaved(prev => prev.map(p => p.id === id ? { ...p, name } : p)); }, []);
+
+  const charBudgetColor = styleChars > BUDGET ? '#ef4444' : styleChars > BUDGET * 0.85 ? '#f59e0b' : '#22c55e';
+
+  return (
+    <div style={{ minHeight:'100vh' }}>
+      {/* HEADER */}
+      <div style={{ borderBottom:'2px solid #f59e0b', padding:'16px 24px', display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
+        <h1 style={{ margin:0, fontSize:18, fontWeight:700, letterSpacing:'0.2em', color:'#f59e0b', textTransform:'uppercase' }}>
+          SUNO PROMPT LABORATORY
+        </h1>
+        <span style={{ fontSize:10, color:'#52525b', letterSpacing:'0.1em' }}>v3 · AXIS-DRIVEN</span>
+        <div style={{ flex:1 }} />
+        <div style={{ display:'flex', alignItems:'center', gap:10, padding:'6px 12px', border:'1px solid '+charBudgetColor, background:'#0c0c0e' }}>
+          <span style={{ fontSize:9, color:'#71717a', letterSpacing:'0.15em' }}>STYLE BUDGET</span>
+          <span style={{ fontSize:13, color: charBudgetColor, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>{styleChars}</span>
+          <span style={{ fontSize:11, color:'#52525b' }}>/ {BUDGET}</span>
+        </div>
+        <button onClick={() => setSaveDialogOpen(true)}
+          style={{ background:'#18181b', border:'1px solid #f59e0b', color:'#f59e0b', padding:'6px 14px', fontSize:10, fontWeight:700, cursor:'pointer', letterSpacing:'0.15em' }}>
+          + SAVE
+        </button>
+      </div>
+
+      <div style={{ display:'flex', flexWrap:'wrap' }}>
+        {/* LEFT: STYLE + CORE + SPIDERS + OUTPUT */}
+        <div style={{ flex:'1 1 720px', minWidth:0, padding:'12px 16px', borderRight:'1px solid #1a1a1e' }}>
+
+          {/* STYLE SELECTOR */}
+          <div style={{ marginBottom:10 }}>
+            <div style={{ fontSize:9, letterSpacing:'0.2em', color:'#71717a', marginBottom:6, textTransform:'uppercase' }}>Style preset</div>
+            <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
+              <select value={selectedStyleId} onChange={e => handleStyleChange(e.target.value)}
+                style={{ flex:'1 1 300px', background:'#18181b', color:'#e4e4e7', border:'1px solid #3f3f46', padding:'8px 10px', fontSize:12 }}>
+                {STYLES.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+              <button onClick={resetStylePreset}
+                style={{ background:'none', border:'1px solid #3f3f46', color:'#a1a1aa', padding:'6px 12px', fontSize:10, cursor:'pointer', letterSpacing:'0.1em' }}>
+                RESET TO PRESET
+              </button>
+              <button onClick={randomiseAllAxes}
+                style={{ background:'#f59e0b', border:'none', color:'#09090b', padding:'6px 12px', fontSize:10, fontWeight:700, cursor:'pointer', letterSpacing:'0.1em' }}>
+                MUTATE VALUES
+              </button>
+            </div>
+          </div>
+
+          {/* CORE TAGS */}
+          <CoreTagsPanel style={style} activeTags={activeCoreTags} onToggleTag={toggleCoreTag} />
+
+          {/* SPIDER CHARTS */}
+          {CATEGORIES.map(cat => (
+            <CategoryPanel key={cat.key} category={cat}
+              values={axisValues[cat.key]} enabled={axisEnabled[cat.key]} locked={axisLocked[cat.key]}
+              onValueChange={(axKey, v) => setAxisValue(cat.key, axKey, v)}
+              onEnabledChange={(axKey, on) => setAxisEnable(cat.key, axKey, on)}
+              onLockedChange={(axKey, lk) => setAxisLock(cat.key, axKey, lk)} />
+          ))}
+
+          {/* OUTPUT */}
+          <div style={{ padding:'14px', border:'1px solid #27272a', background:'#111113', marginTop:10 }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
+              <span style={{ fontSize:10, letterSpacing:'0.2em', color:'#f59e0b', fontWeight:700 }}>ASSEMBLED STYLE PROMPT</span>
+              <CopyButton text={stylePrompt} />
+            </div>
+            <div style={{ fontSize:12, color:'#d4d4d8', lineHeight:1.6, padding:10, background:'#0a0a0c', border:'1px solid #1a1a1e', maxHeight:200, overflowY:'auto', wordBreak:'break-word' }}>
+              {stylePrompt}
+            </div>
+            <div style={{ marginTop:6, display:'flex', gap:6, alignItems:'center' }}>
+              <div style={{ flex:1, height:4, background:'#27272a' }}>
+                <div style={{ width:Math.min(styleChars / BUDGET * 100, 100)+'%', height:'100%', background:charBudgetColor, transition:'all 0.2s' }} />
+              </div>
+              <span style={{ fontSize:11, color: charBudgetColor, minWidth:100, textAlign:'right', fontVariantNumeric:'tabular-nums' }}>{styleChars} / {BUDGET}</span>
+            </div>
+          </div>
+
+        </div>
+
+        {/* RIGHT: LYRIC GENERATOR */}
+        <div style={{ flex:'1 1 340px', minWidth:0, padding:'12px 16px' }}>
+          <div style={{ marginBottom:10 }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+              <span style={{ fontSize:9, letterSpacing:'0.2em', color:'#71717a', textTransform:'uppercase' }}>Lyric Prompt Generator</span>
+              <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                <span style={{ fontSize:9, color: matchLyrics ? '#f59e0b' : '#52525b', letterSpacing:'0.1em' }}>STYLE MATCH</span>
+                <button onClick={() => setMatchLyrics(!matchLyrics)}
+                  style={{ width:36, height:18, borderRadius:9, border:'none', cursor:'pointer', position:'relative',
+                    background: matchLyrics ? '#f59e0b' : '#3f3f46', transition:'background 0.2s' }}>
+                  <div style={{ width:14, height:14, borderRadius:7, background:'#09090b', position:'absolute', top:2, left: matchLyrics ? 20 : 2, transition:'left 0.2s' }} />
+                </button>
+              </div>
+            </div>
+            <button onClick={generateLyric}
+              style={{ width:'100%', marginTop:8, background:'#f59e0b', border:'none', color:'#09090b', padding:'10px', fontSize:11, fontWeight:700, cursor:'pointer', letterSpacing:'0.15em', textTransform:'uppercase' }}>
+              GENERATE LYRIC PROMPT
+            </button>
+          </div>
+
+          {lyricParts.theme && (
+            <div style={{ marginBottom:10 }}>
+              {[
+                { key:'theme', label:'THEME', data: lyricParts.theme },
+                { key:'tone', label:'TONE', data: lyricParts.tone },
+                { key:'texture', label:'TEXTURE', data: lyricParts.texture },
+                { key:'emotion', label:'EMOTION', data: lyricParts.emotion },
+              ].map(item => (
+                <div key={item.key} style={{ display:'flex', alignItems:'flex-start', gap:8, padding:'8px 0', borderBottom:'1px solid #1a1a1e' }}>
+                  <div style={{ minWidth:60 }}><span style={{ fontSize:9, letterSpacing:'0.15em', color:'#71717a' }}>{item.label}</span></div>
+                  <div style={{ flex:1, fontSize:11, color:'#e4e4e7', lineHeight:1.5 }}>
+                    {item.data.text}
+                    <div style={{ marginTop:4, display:'flex', gap:3, flexWrap:'wrap' }}>
+                      {item.data.tags.map(t => (
+                        <span key={t} style={{ fontSize:8, padding:'1px 4px',
+                          background: style.tags.includes(t) ? '#451a03' : '#1a1a1e',
+                          border:'1px solid '+(style.tags.includes(t) ? '#92400e' : '#27272a'),
+                          color: style.tags.includes(t) ? '#fbbf24' : '#52525b' }}>{t}</span>
+                      ))}
+                    </div>
+                  </div>
+                  <button onClick={() => rerollPart(item.key)} title="Re-roll"
+                    style={{ background:'none', border:'1px solid #3f3f46', color:'#a1a1aa', width:22, height:22, minWidth:22, cursor:'pointer', fontSize:11 }}>
+                    {'\u27F3'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {lyricParts.theme && (
+            <div style={{ padding:'12px', background:'#111113', border:'1px solid '+(lyricChars > 200 ? '#ef4444' : '#27272a') }}>
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
+                <span style={{ fontSize:9, letterSpacing:'0.2em', color:'#f59e0b', fontWeight:700 }}>LYRIC OUTPUT</span>
+                <CopyButton text={lyricPrompt} />
+              </div>
+              <div style={{ fontSize:11, color: lyricChars > 200 ? '#ef4444' : '#d4d4d8', lineHeight:1.5, padding:8, background:'#0a0a0c', border:'1px solid #1a1a1e', wordBreak:'break-word' }}>
+                {lyricPrompt}
+              </div>
+              <div style={{ marginTop:4, fontSize:10, color: lyricChars > 200 ? '#ef4444' : '#71717a', textAlign:'right' }}>{lyricChars} / 200</div>
+            </div>
+          )}
+
+          {!lyricParts.theme && (
+            <div style={{ padding:'20px', color:'#3f3f46', fontSize:11, lineHeight:1.8 }}>
+              <p style={{ color:'#52525b', marginBottom:12 }}>Generate lyric themes weighted by the current style's tags.</p>
+              <p style={{ color:'#52525b', marginBottom:12 }}><span style={{ color:'#f59e0b' }}>STYLE MATCH ON:</span> weighted to current style.</p>
+              <p style={{ color:'#52525b' }}><span style={{ color:'#71717a' }}>STYLE MATCH OFF:</span> pure random.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Library saved={saved} onLoad={loadEntry} onDelete={deleteEntry} onRate={rateEntry} onRename={renameEntry} />
+      <SaveDialog open={saveDialogOpen} onClose={() => setSaveDialogOpen(false)} onSave={doSave}
+        defaultName={style ? style.name + ' — ' + new Date().toLocaleString() : ''} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
